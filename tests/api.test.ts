@@ -1,0 +1,91 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { once } from 'node:events'
+import { listen } from './helpers/listen.ts'
+import { inventory, openWarehouse } from '../src/warehouse/inventory.ts'
+
+const item = { color: 'Yellow', size: 'Medium', price: '10.00', quantity: 101 }
+const order = { color: 'Yellow', size: 'Medium', country: 'India', shippingMode: 'Sea', quantity: 101 }
+
+function send(url: string, body: unknown, method = 'POST', tag?: string) {
+  return fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(tag ? { 'If-Match': tag } : {}) },
+    body: JSON.stringify(body),
+  })
+}
+
+test('create, merge, quote, update and delete via HTTP', async t => {
+  const server = await listen()
+  t.after(server.close)
+  const url = server.url + '/ducks'
+  const added = await send(url, item)
+  assert.equal(added.status, 201)
+  const row = await added.json()
+  const path = url + '/' + row.id
+  const merged = await send(url, { ...item, quantity: 2, price: 10 })
+  assert.equal(merged.status, 200)
+  assert.equal((await merged.json()).quantity, 103)
+  assert.equal((await send(path, { quantity: 5 }, 'PATCH', added.headers.get('etag')!)).status, 412)
+  const quote = await send(server.url + '/quotes', order)
+  assert.equal(quote.status, 200)
+  assert.equal((await quote.json()).totalToPay, 1389.80)
+  assert.equal((await (await fetch(url)).json())[0].quantity, 103)
+  const edit = await send(path, { quantity: 0, price: 4.09 }, 'PATCH', merged.headers.get('etag')!)
+  assert.deepEqual(await edit.json(), { ...row, quantity: 0, price: 4.09, version: 3 })
+  assert.equal((await send(server.url + '/quotes', order)).status, 409)
+  assert.equal((await fetch(path, { method: 'DELETE' })).status, 204)
+  assert.equal((await send(path, { quantity: 1 }, 'PATCH')).status, 404)
+  assert.deepEqual(await (await fetch(url)).json(), [])
+})
+
+test('reject invalid quantities, prices, identity edits, unknown fields and client-supplied quote prices', async t => {
+  const { url, close } = await listen()
+  t.after(close)
+  for (const bad of [{ quantity: '1' }, { quantity: 0 }, { quantity: 0.5 }, { quantity: 1000001 },
+    { price: 1.234 }, { price: '1e4' }, { price: 0 }, { price: -5 }, { size: 'XL' }, { color: 'Blue' }, { deleted: true }]) {
+    assert.equal((await send(url + '/ducks', { ...item, ...bad })).status, 400)
+  }
+  for (const bad of [{ price: 0.01 }, { country: '   ' }, { quantity: -8 }, { shippingMode: 'Train' }]) {
+    assert.equal((await send(url + '/quotes', { ...order, ...bad })).status, 400)
+  }
+  for (const bad of [{ color: 'Red' }, { size: 'Large' }, {}, { quantity: -1 }]) {
+    assert.equal((await send(url + '/ducks/1', bad, 'PATCH')).status, 400)
+  }
+  assert.equal((await send(url + '/ducks/0', { quantity: 1 }, 'PATCH')).status, 400)
+  const malformed = await fetch(url + '/ducks', { method: 'POST', body: '{', headers: { 'Content-Type': 'application/json' } })
+  assert.equal((await malformed.json()).code, 'invalid_json')
+  assert.equal((await fetch(url + '/ducks', { method: 'POST', body: '{}' })).status, 415)
+  assert.deepEqual(await (await fetch(url + '/ducks')).json(), [])
+})
+
+test('two independent HTTP servers race 40 adds against one file without losing units', { timeout: 20000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'stock-'))
+  const path = join(dir, 'shared.sqlite')
+  openWarehouse(path).close()
+  const workers = [1, 2].map(() => new Worker(new URL('./helpers/worker.ts', import.meta.url), { workerData: path }))
+  t.after(async () => {
+    await Promise.all(workers.map(w => w.terminate()))
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const urls = await Promise.all(workers.map(async worker => (await once(worker, 'message'))[0] as string))
+  const replies = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+    send(urls[i % 2] + '/ducks', { ...item, quantity: i % 2 ? 3 : 7 })))
+  assert.equal(replies.filter(r => r.status === 201).length, 1)
+  assert.equal(replies.filter(r => r.status === 200).length, 39)
+  const ids = await Promise.all(replies.map(async r => (await r.json()).id))
+  assert.equal(new Set(ids).size, 1)
+  const db = openWarehouse(path)
+  try {
+    const rows = inventory(db).list()
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0]?.quantity, 200)
+    assert.equal(rows[0]?.version, 40)
+  } finally {
+    db.close()
+  }
+})
