@@ -58,7 +58,7 @@ function Warehouse() {
       <div className="intro">
         <div>
           <h1>Duck Warehouse</h1>
-          {rows && <p>{count(rows.length)} {rows.length === 1 ? 'variant' : 'variants'}<span>·</span>{count(units)} {units === 1 ? 'unit' : 'units'} in stock</p>}
+          {rows && <p>{count(rows.length)} {rows.length === 1 ? 'variant' : 'variants'}<span> · </span>{count(units)} {units === 1 ? 'unit' : 'units'} in stock</p>}
         </div>
         <button className="primary" onClick={() => setAction({ kind: 'add' })} disabled={!rows}><Plus />Add duck</button>
       </div>

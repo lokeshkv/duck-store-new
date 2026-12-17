@@ -47,7 +47,7 @@ main { padding:39px 0 54px }
 .intro { gap:10px; margin-bottom:25px }
 h1 { font-size:clamp(26px, 3vw, 34px); letter-spacing:-1.45px; line-height:1.2; font-weight:730 }
 .intro p { color:var(--muted); margin-top:8px; letter-spacing:-.12px }
-.intro span { margin:0 8px; font-weight:800 }
+.intro span { margin:0 5px; font-weight:800 }
 .panel { background:white; border-radius:15px; border:1px solid var(--line); box-shadow:var(--shadow); overflow:hidden }
 .toolbar { padding:19px 24px; gap:12px }
 .search, .filter { position:relative; display:flex; align-items:center }
@@ -149,7 +149,7 @@ footer .secondary { height:43px; padding:0 17px }
   h1 { font-size:clamp(19px, 5.8vw, 26px); letter-spacing:-.8px }
   .intro { margin-bottom:18px }
   .intro p { font-size:12px; margin-top:6px }
-  .intro span { margin:0 5px }
+  .intro span { margin:0 2px }
   .intro .primary { font-size:13px; padding:0 12px; gap:4px; height:39px }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; gap:10px }
   .search { grid-column:1 / -1; width:100% }
