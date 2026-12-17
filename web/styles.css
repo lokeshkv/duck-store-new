@@ -1,0 +1,200 @@
+:root {
+  font-family: 'Inter Variable', Inter, sans-serif;
+  font-size: 14px;
+  font-synthesis: none;
+  color: #19233c;
+  background: #f6f8fc;
+  --line: #e3e7f0;
+  --muted: #68748c;
+  --blue: #4944d8;
+  --red: #bc3146;
+  --shadow: 0 2px 4px #2d345408, 0 8px 30px #2d345404;
+}
+* { box-sizing:border-box }
+body, h1, h2, p, fieldset, legend { margin:0; padding:0 }
+button, input, select { font:inherit; color:inherit }
+button, select { cursor:pointer }
+button, fieldset, input, select, dialog { border:0; background:none; min-width:0 }
+button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border-radius:9px; font-weight:570; padding:0; transition:background-color .15s;
+}
+button:disabled { cursor:wait; opacity:.6 }
+button:focus-visible, input:focus-visible, select:focus-visible, .options label:has(:focus-visible) {
+  outline:3px solid #a7adff; outline-offset:2px;
+}
+svg { width:17px; height:17px; stroke-width:1.8; flex-shrink:0 }
+.primary, .danger { background:var(--blue); color:white; padding:0 18px; height:43px; box-shadow:0 2px 4px #24207920 }
+.primary:hover { background:#3632b7 }
+.primary svg { width:19px; height:19px; stroke-width:2.2 }
+.danger { background:var(--red) }
+.danger:hover { background:#99263c }
+.secondary { height:38px; padding:0 13px; border:1px solid #dce1eb; background:white; box-shadow:0 1px 2px #24207908 }
+.secondary:hover, .icon:hover, .actions button:hover { background:#f0f2fa }
+.wrap { width:min(1110px, 90%); margin:auto }
+.top { background:white; border-bottom:1px solid var(--line) }
+.top .wrap, .intro, .dialog-title { display:flex; align-items:center; justify-content:space-between }
+.top .wrap { height:75px }
+.brand, .sync, .toolbar, .actions, .summary, .duck, .toast, footer { display:flex; align-items:center }
+.brand { font-weight:765; font-size:21px; letter-spacing:-.95px; gap:8px }
+.brand img { transform:scaleX(-1); margin-left:-3px }
+.sync { gap:17px; font-size:13px }
+.sync span { color:var(--muted); font-size:12px }
+.sync svg { width:15px }
+.spin { animation:spin 1s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+main { padding:39px 0 54px }
+.intro { gap:10px; margin-bottom:25px }
+h1 { font-size:clamp(26px, 3vw, 34px); letter-spacing:-1.45px; line-height:1.2; font-weight:730 }
+.intro p { color:var(--muted); margin-top:8px; letter-spacing:-.12px }
+.intro span { margin:0 8px; font-weight:800 }
+.panel { background:white; border-radius:15px; border:1px solid var(--line); box-shadow:var(--shadow); overflow:hidden }
+.toolbar { padding:19px 24px; gap:12px }
+.search, .filter { position:relative; display:flex; align-items:center }
+.search { width:min(324px, 40%); margin-right:auto }
+.search input, select, .numbers input {
+  border:1px solid #dce1eb; width:100%; height:40px; padding:0 13px; font-size:13px;
+  background:white; border-radius:9px; box-shadow:0 1px 2px #24207905;
+}
+.search input { padding-left:38px }
+input::placeholder { color:#78849a }
+.search svg, .filter svg { position:absolute; pointer-events:none; left:13px; color:var(--muted) }
+.filter svg:last-child { left:auto; right:11px; width:15px }
+.filter select { padding:0 34px 0 38px; appearance:none; font-weight:515 }
+.clear { font-size:12px; color:var(--blue); gap:4px; height:34px }
+.clear svg { width:15px }
+table { border-collapse:collapse; text-align:left; width:100%; font-variant-numeric:tabular-nums }
+th, td { padding:0 12px; border-top:1px solid #e9ecf3 }
+th { background:#f8f9fc; height:45px; font-weight:575; font-size:13px; color:#55627a }
+th span { font-size:12px; font-weight:480 }
+th:first-child, td:first-child { padding-left:28px; width:12% }
+th:nth-child(2) { width:21% }
+th:nth-child(3) { width:16% }
+th:last-child, td:last-child { width:177px; padding-right:22px }
+th:last-child { padding-left:19px }
+th button { gap:6px; font-weight:640; color:var(--blue); height:38px }
+th button svg { width:15px; stroke-width:2.2 }
+td { height:68px; font-size:14px; letter-spacing:-.12px }
+td strong { font-weight:590 }
+tr:hover td { background:#fcfcff }
+.identifier { color:var(--muted); font-size:13px }
+.duck { gap:15px }
+.duck img { filter:drop-shadow(0 3px 2px #273b4f16) }
+.size { display:inline-block; font-size:12px; border-radius:6px; padding:4px 8px; background:#f1f3f8; font-weight:540; color:#495670 }
+.zero { color:var(--red) }
+.actions { gap:6px }
+.actions button { font-size:13px; gap:6px; min-height:36px; padding:0 7px; font-weight:520; color:#424d63 }
+.actions button:last-child { color:var(--red) }
+.actions button:last-child:hover { background:#fff1f2 }
+.actions button svg { width:15px; height:15px }
+.results { color:var(--muted); padding:15px 26px; border-top:1px solid var(--line); font-size:13px }
+.empty { border-top:1px solid var(--line); text-align:center; padding:38px 10px 64px }
+.empty h2 { margin:5px 0 18px; font-size:19px }
+dialog {
+  color:inherit; width:min(470px, 94vw); padding:0; border-radius:18px;
+  background:white; box-shadow:0 20px 100px #0c143133;
+}
+dialog::backdrop { background:#101a3559; backdrop-filter:blur(2px) }
+form { padding:24px 26px 22px }
+h2 { font-size:22px; letter-spacing:-.7px; font-weight:695 }
+.icon { width:34px; height:34px; color:var(--muted) }
+.icon svg { width:20px; height:20px }
+.summary { gap:15px; margin-top:18px; background:#f6f8fc; padding:12px; border-radius:10px }
+.summary p { color:var(--muted); font-size:13px; margin-top:4px }
+.summary strong { font-size:16px; font-weight:620 }
+.warning { line-height:1.6; color:#434f64; margin-top:16px }
+.fields { display:grid; gap:20px; margin-top:20px }
+legend, .numbers label { font-size:13px; font-weight:600 }
+.options { display:flex; gap:8px; margin-top:9px }
+.options label {
+  flex:1; position:relative; border:1px solid #dce1eb; border-radius:10px; cursor:pointer;
+  display:grid; place-items:center; padding:5px 0 10px; font-size:13px; font-weight:510;
+}
+.options label:hover { background:#f8f9fc }
+.options label:has(:checked) { box-shadow:inset 0 0 0 1px var(--blue); border-color:var(--blue); background:#f4f4ff; color:#3731b9 }
+.options input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer }
+.sizes label { padding:12px 0; font-size:12px }
+.numbers { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+.numbers input { display:block; font-weight:450; margin-top:8px; height:43px; font-size:15px }
+.hint, .error { border-radius:8px; padding:12px; font-size:13px; line-height:1.55; background:#f0f5ff; color:#3632b7 }
+.error { background:#fff0f0; color:#a1243a; margin:14px 0 }
+footer { justify-content:flex-end; gap:10px; margin-top:26px; padding-top:20px; border-top:1px solid var(--line) }
+footer .secondary { height:43px; padding:0 17px }
+.toast {
+  position:fixed; bottom:22px; left:50%; transform:translateX(-50%); max-width:94vw; width:max-content;
+  color:white; background:#17243c; padding:12px 14px; border-radius:12px; box-shadow:0 6px 26px #101a3526; gap:11px;
+}
+.toast > svg { color:#59ddbb }
+.toast button { width:26px; height:26px }
+@media(max-width:900px) {
+  .wrap { width:94% }
+  td, th { padding:0 6px }
+  th:first-child, td:first-child { padding-left:18px; width:11% }
+  th:last-child, td:last-child { padding-right:10px; width:110px }
+  th:last-child { padding-left:15px }
+  .actions button { min-width:38px; min-height:40px }
+  .actions span { display:none }
+  .actions button svg { width:17px; height:17px }
+  .duck { gap:7px }
+  .toolbar { padding:14px }
+}
+@media(max-width:680px) {
+  .wrap { width:calc(100% - 32px) }
+  .top .wrap { height:63px }
+  .sync span { display:none }
+  .brand { font-size:18px; gap:4px }
+  .brand img { width:41px; height:41px }
+  .secondary { height:35px; font-size:12px; padding:0 10px }
+  main { padding:25px 0 }
+  h1 { font-size:clamp(19px, 5.8vw, 26px); letter-spacing:-.8px }
+  .intro { margin-bottom:18px }
+  .intro p { font-size:12px; margin-top:6px }
+  .intro span { margin:0 5px }
+  .intro .primary { font-size:13px; padding:0 12px; gap:4px; height:39px }
+  .toolbar { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  .search { grid-column:1 / -1; width:100% }
+  .search input, .numbers input { font-size:16px }
+  .search input::placeholder { font-size:14px }
+  .clear { grid-column:1 / -1; order:3; height:27px }
+  table, thead, tbody { display:block }
+  tr { display:grid; grid-template-columns:1.3fr .95fr .85fr 78px; align-items:center; padding:0 12px; border-top:1px solid var(--line) }
+  thead tr { background:#f8f9fc }
+  tr th, tr td { border:0; padding:0!important; width:auto!important; display:flex; align-items:center; height:auto; font-size:12px }
+  th:first-child, th:nth-child(3) { display:none }
+  th:last-child, td:last-child { justify-content:center }
+  th span { display:none }
+  th button { font-size:12px; gap:1px }
+  tbody tr { position:relative; min-height:76px; grid-template-rows:1fr 1fr }
+  td:nth-child(2) { grid-column:1; grid-row:1; align-self:end }
+  td:nth-child(3) { grid-column:1; grid-row:2; align-self:start }
+  td:first-child { grid-column:1; grid-row:2; align-self:start; margin-top:17px }
+  td:nth-child(n+4) { grid-row:1 / span 2; font-size:13px }
+  .identifier, .size { font-size:10px; color:var(--muted); background:none; padding:0; margin-left:41px }
+  .duck img { position:absolute; left:9px; top:16px; width:41px; height:41px }
+  .duck strong { margin-left:41px; font-size:13px }
+  .duck { margin-top:-10px; padding-bottom:4px }
+  .actions { gap:0 }
+  .actions button { min-width:38px; padding:0 }
+  .options { gap:5px }
+  .sizes label { font-size:11px }
+  form { padding:18px }
+  .toast { font-size:13px }
+}
+@media(max-width:420px) {
+  tr { grid-template-columns:1.36fr .89fr .89fr 68px; padding:0 8px }
+  .actions button { min-width:34px }
+  .identifier, .size, .duck strong { margin-left:34px }
+  .duck img { width:34px; height:34px; left:6px; top:20px }
+  th button { font-size:11px }
+}
+@media(max-width:365px) {
+  .wrap { width:calc(100% - 18px) }
+  .intro .primary { padding:0 8px; font-size:12px }
+  .intro p { font-size:11px }
+  td:nth-child(n+4), .duck strong { font-size:11px }
+  .actions button { min-width:30px }
+  .actions button svg { width:15px }
+  .duck img { display:none }
+  .identifier, .size, .duck strong { margin-left:0 }
+  tr { grid-template-columns: .85fr 1fr .94fr 62px }
+}
