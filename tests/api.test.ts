@@ -89,3 +89,29 @@ test('two independent HTTP servers race 40 adds against one file without losing 
     db.close()
   }
 })
+
+test('a quote uses one sufficient price, excludes deleted stock and never reserves units', async t => {
+  const { url, close } = await listen()
+  t.after(close)
+  const ducks = url + '/ducks'
+  const cheap = await (await send(ducks, { ...item, quantity: 6, price: 8 })).json()
+  const other = await (await send(ducks, { ...item, quantity: 10, price: 9 })).json()
+  const quote = (quantity: number) => send(url + '/quotes', { ...order, quantity })
+
+  const exact = await quote(6)
+  assert.equal(exact.status, 200)
+  assert.equal((await exact.json()).unitPrice, 8)
+  const larger = await quote(7)
+  assert.equal(larger.status, 200)
+  const result = await larger.json()
+  assert.equal(result.unitPrice, 9)
+  // $63.00 merchandise - $0.63 cardboard + $11.97 destination + $400.00 sea.
+  assert.equal(result.totalToPay, 474.34)
+  const split = await quote(11)
+  assert.equal(split.status, 409)
+  assert.equal((await split.json()).code, 'stock_unavailable')
+  assert.deepEqual(await (await fetch(ducks)).json(), [other, cheap])
+
+  assert.equal((await fetch(ducks + '/' + cheap.id, { method: 'DELETE' })).status, 204)
+  assert.equal((await (await quote(6)).json()).unitPrice, 9)
+})

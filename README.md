@@ -4,14 +4,20 @@ Manage rubber duck inventory in a React warehouse and get itemized USD quotes fr
 
 ## Run locally
 
-Use **Node.js 24** with npm. From the repository root, run the following commands.
+Use **Node.js 24** with npm. Open a terminal in the project folder containing both `package.json` and `package-lock.json`. On Windows, you can open that folder in File Explorer, type `cmd` in the address bar and press Enter.
 
 ```sh
 npm ci
 npm run demo
 ```
 
-Open **http://127.0.0.1:3000**. The demo type-checks TypeScript, builds the UI, inserts eight sample variants into a new database and starts the server. Seeding skips any database that has records, including deleted records. No accounts, credentials or database service are required.
+Open **http://127.0.0.1:3000** and leave the terminal running. The demo handles all three layers in one command.
+
+1. **Frontend** — TypeScript checks the project, then Vite builds the React warehouse into `dist/`.
+2. **Database** — Node's built-in SQLite driver creates the table and index in `data/warehouse.sqlite`. The seed adds eight variants only if the table has never held stock. Even deleted rows prevent reseeding.
+3. **Backend** — Express serves the UI and `/api` routes on the same port. Open [the inventory endpoint](http://127.0.0.1:3000/api/ducks) to check that the API can read stock.
+
+No separate database service, accounts or credentials are required.
 
 ![Warehouse with sample stock](docs/warehouse.png)
 
@@ -22,12 +28,12 @@ Open **http://127.0.0.1:3000**. The demo type-checks TypeScript, builds the UI, 
 
 ## Try a quote
 
-With the demo running, open a second terminal. An order carries no price. The API finds the cheapest active stock line that can supply the full quantity.
+Open a second terminal in the same project folder. The [example order](docs/quote.json) requests 101 yellow medium ducks by sea to India. The server looks up the price from inventory.
+
+Run this from Windows Command Prompt or Bash with curl installed.
 
 ```sh
-curl -X POST http://127.0.0.1:3000/api/quotes \\
-  -H 'Content-Type: application/json' \\
-  -d '{"color":"Yellow","size":"Medium","quantity":101,"country":"India","shippingMode":"Sea"}'
+curl -H "Content-Type: application/json" --data-binary "@docs/quote.json" http://127.0.0.1:3000/api/quotes
 ```
 
 The sample stock includes 1,250 yellow medium ducks at $10 each. The expected response is below.
@@ -72,14 +78,14 @@ Errors contain `code` and `message`, plus field-level `issues` for validation fa
 
 ### Inventory
 
-- **Concurrent adds.** The partial unique index covers active rows by color, size and price in cents. One SQLite upsert increments the stored quantity and version. There is no separate read before adding. An increment beyond the limit fails with 409 and leaves the row untouched.
+- **Concurrent adds.** The partial unique index covers active rows by color, size and price in cents. One SQLite upsert increments the stored quantity and version. Each POST represents a separate delivery, so submitting the same request twice adds both quantities. A client that loses a response should check stock before retrying. An increment beyond the limit fails with 409 and leaves the row untouched.
 - **Deletion.** A deleted row remains in the database. A later add creates a fresh ID. Neither listing nor price lookup considers deleted rows.
 - **Edits.** A price change that collides with another active row returns 409. Automatically merging a replacement quantity into a different row would make the intended stock ambiguous. The UI sends the row version in an `If-Match` header such as `"3"` when editing or deleting. A concurrent restock invalidates that version. API callers can omit this check for unconditional writes.
 - **Persistence.** A file-backed SQLite database keeps local setup small and enforces uniqueness across processes on the same host. WAL allows concurrent readers and the busy timeout gives a writer up to five seconds to acquire its lock. Synchronous writes can block the Node event loop during contention. For sustained write load across hosts, move the inventory adapter to a shared transactional database.
 
 ### Order pricing
 
-- **Stock policy.** A quote is read-only. It never reserves or deducts units. Select the lowest price with sufficient stock for the whole order. If fulfilling the order would require splitting across prices, return 409. A single price keeps the quote easy to reproduce.
+- **Stock policy.** A quote is read-only. It never reserves or deducts units. Select the lowest price with sufficient stock for the whole order. If fulfilling the order would require splitting across prices, return 409. For example, if six units cost $8 each and ten cost $9 each, an order for seven uses $9. An order for eleven returns 409 because no single line covers it.
 - **Packaging and shipping.** The size table selects the material. Shipping strategies choose protection and calculate freight. They have no database or HTTP dependencies.
 - **Money.** Parse each unit price into integer cents. Calculate the bulk, package and country percentages independently against the merchandise subtotal. Round each signed adjustment to the nearest cent, with ties away from zero. Sum the rounded lines so the receipt always reconciles. Input bounds keep intermediate integer arithmetic within the safe range. USD numbers are serialized only at the API boundary.
 - **Thresholds.** The volume discount begins at 101 units. At 1,001 units the air discount applies only to freight and appears on its own line.
@@ -109,4 +115,4 @@ Playwright starts an isolated app on port 4319 with an in-memory database. It ex
 - `src/app.ts` and `src/validation.ts` handle HTTP, validation and error mapping.
 - `web/` contains the React UI and its typed API client.
 
-The server binds to loopback by default. This local exercise has no authentication and should stay private. OpenAI Codex assisted with the implementation and tests. The repository retains the original development history.
+The server binds to loopback by default. This local exercise has no authentication and should stay private. OpenAI Codex generated the initial implementation and tests. The Git history preserves those commits and subsequent changes.
