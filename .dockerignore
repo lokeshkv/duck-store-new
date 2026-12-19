@@ -1,0 +1,12 @@
+.git
+.env*
+node_modules
+dist
+data
+*.sqlite*
+test-results
+playwright-report
+coverage
+*.log
+.vscode
+.idea

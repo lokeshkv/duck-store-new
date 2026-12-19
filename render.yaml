@@ -13,3 +13,5 @@ services:
         value: "0.0.0.0"
       - key: DEMO_PASSWORD
         sync: false
+      - key: MYSQL_URL
+        sync: false
