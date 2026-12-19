@@ -29,11 +29,11 @@ const errors: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(error.status).json({ code: 'invalid_body', message: 'Use a JSON body under 16 KB.' })
     return
   }
-  if (error.errcode === 5 || error.errcode === 6) {
+  if ([1205, 1213, 1040].includes(error.errno) || ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(error.code)) {
     res.status(503).json({ code: 'database_busy', message: 'Database is busy. Retry shortly.' })
     return
   }
-  console.error(error)
+  console.error('Request failed', error.code ?? error.name)
   res.status(500).json({ code: 'internal_error', message: 'Could not complete the request.' })
 }
 
@@ -50,25 +50,25 @@ export function createApp(stock: Inventory) {
   })
   api.use(express.json({ limit: '16kb' }))
 
-  api.get('/ducks', (_req, res) => {
-    res.json(stock.list().map(asDuck))
+  api.get('/ducks', async (_req, res) => {
+    res.json((await stock.list()).map(asDuck))
   })
-  api.post('/ducks', (req, res) => {
-    const row = stock.add(addInput.parse(req.body))
+  api.post('/ducks', async (req, res) => {
+    const row = await stock.add(addInput.parse(req.body))
     res.status(row.version === 1 ? 201 : 200).set('ETag', `"${row.version}"`).json(asDuck(row))
   })
-  api.patch('/ducks/:id', (req, res) => {
-    const row = stock.update(positiveId(req.params.id), editInput.parse(req.body), expectedVersion(req.get('If-Match')))
+  api.patch('/ducks/:id', async (req, res) => {
+    const row = await stock.update(positiveId(req.params.id), editInput.parse(req.body), expectedVersion(req.get('If-Match')))
     res.set('ETag', `"${row.version}"`).json(asDuck(row))
   })
-  api.delete('/ducks/:id', (req, res) => {
-    stock.remove(positiveId(req.params.id), expectedVersion(req.get('If-Match')))
+  api.delete('/ducks/:id', async (req, res) => {
+    await stock.remove(positiveId(req.params.id), expectedVersion(req.get('If-Match')))
     res.sendStatus(204)
   })
 
-  api.post('/quotes', (req, res) => {
+  api.post('/quotes', async (req, res) => {
     const order = orderInput.parse(req.body)
-    const offer = stock.bestOffer(order)
+    const offer = await stock.bestOffer(order)
     res.json(priceOrder(order, offer.priceCents))
   })
 

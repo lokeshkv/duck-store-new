@@ -2,9 +2,11 @@ import express from 'express'
 import { existsSync } from 'node:fs'
 import { reviewerAccess } from './reviewer.ts'
 import { createApp } from './app.ts'
-import { inventory, openWarehouse } from './warehouse/inventory.ts'
+import { connect, ensureSchema } from './warehouse/database.ts'
+import { inventory } from './warehouse/inventory.ts'
 
-const db = openWarehouse()
+const db = connect()
+await ensureSchema(db)
 const app = express()
 app.disable('x-powered-by')
 const host = process.env.HOST || '127.0.0.1'
@@ -31,8 +33,8 @@ const server = app.listen(port, host, () => {
   console.log(`Duck Store is running at http://${host}:${port}`)
 })
 for (const event of ['SIGINT', 'SIGTERM']) {
-  process.once(event, () => server.close(() => {
-    db.close()
+  process.once(event, () => server.close(async () => {
+    await db.end()
     process.exit(0)
   }))
 }

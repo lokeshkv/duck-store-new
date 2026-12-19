@@ -1,9 +1,21 @@
-import { test, expect } from '@playwright/test'
+import { test as base, expect } from '@playwright/test'
+import { listen } from '../helpers/listen.ts'
+
+const test = base.extend<{ warehouseURL: string }>({
+  warehouseURL: async ({}, use) => {
+    const server = await listen()
+    try {
+      await use(server.origin)
+    } finally {
+      await server.close()
+    }
+  },
+})
 
 for (const width of [1280, 390]) {
-  test(`restock, search, edit and confirm deletion at ${width}px`, async ({ page }) => {
+  test(`restock, search, edit and confirm deletion at ${width}px`, async ({ page, warehouseURL }) => {
     await page.setViewportSize({ width, height: 850 })
-    await page.goto('/')
+    await page.goto(warehouseURL)
     await expect(page.getByText('Your warehouse is empty')).toBeVisible()
     const dialog = page.getByRole('dialog')
     const rows = page.locator('tbody tr')

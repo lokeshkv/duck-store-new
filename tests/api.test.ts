@@ -1,12 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { Worker } from 'node:worker_threads'
-import { once } from 'node:events'
 import { listen } from './helpers/listen.ts'
-import { inventory, openWarehouse } from '../src/warehouse/inventory.ts'
 
 const item = { color: 'Yellow', size: 'Medium', price: '10.00', quantity: 101 }
 const order = { color: 'Yellow', size: 'Medium', country: 'India', shippingMode: 'Sea', quantity: 101 }
@@ -63,31 +57,27 @@ test('reject invalid quantities, prices, identity edits, unknown fields and clie
   assert.deepEqual(await (await fetch(url + '/ducks')).json(), [])
 })
 
-test('two independent HTTP servers race 40 adds against one file without losing units', { timeout: 20000 }, async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'stock-'))
-  const path = join(dir, 'shared.sqlite')
-  openWarehouse(path).close()
-  const workers = [1, 2].map(() => new Worker(new URL('./helpers/worker.ts', import.meta.url), { workerData: path }))
-  t.after(async () => {
-    await Promise.all(workers.map(w => w.terminate()))
-    rmSync(dir, { recursive: true, force: true })
+test('two HTTP servers race 40 adds through separate MySQL pools without losing units', { timeout: 30000 }, async t => {
+  const first = await listen()
+  const second = await listen(first.table).catch(async error => {
+    await first.close()
+    throw error
   })
-  const urls = await Promise.all(workers.map(async worker => (await once(worker, 'message'))[0] as string))
+  t.after(async () => {
+    await second.close()
+    await first.close()
+  })
   const replies = await Promise.all(Array.from({ length: 40 }, (_, i) =>
-    send(urls[i % 2] + '/ducks', { ...item, quantity: i % 2 ? 3 : 7 })))
+    send((i % 2 ? second : first).url + '/ducks', { ...item, quantity: i % 2 ? 3 : 7 })))
   assert.equal(replies.filter(r => r.status === 201).length, 1)
   assert.equal(replies.filter(r => r.status === 200).length, 39)
-  const ids = await Promise.all(replies.map(async r => (await r.json()).id))
-  assert.equal(new Set(ids).size, 1)
-  const db = openWarehouse(path)
-  try {
-    const rows = inventory(db).list()
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0]?.quantity, 200)
-    assert.equal(rows[0]?.version, 40)
-  } finally {
-    db.close()
-  }
+  const writes = await Promise.all(replies.map(r => r.json()))
+  assert.equal(new Set(writes.map(r => r.id)).size, 1)
+  assert.deepEqual(writes.map(r => r.version).sort((a,b) => a - b), Array.from({ length: 40 }, (_, i) => i + 1))
+  const rows = await (await fetch(first.url + '/ducks')).json()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].quantity, 200)
+  assert.equal(rows[0].version, 40)
 })
 
 test('a quote uses one sufficient price, excludes deleted stock and never reserves units', async t => {

@@ -1,5 +1,6 @@
 import type { Color, Size } from './catalog.ts'
-import { inventory, openWarehouse } from './warehouse/inventory.ts'
+import type { RowDataPacket } from 'mysql2/promise'
+import { connect, ensureSchema, transaction } from './warehouse/database.ts'
 
 const sample: [Color, Size, number, number][] = [
   ['Yellow', 'Medium', 1000, 1250],
@@ -12,19 +13,16 @@ const sample: [Color, Size, number, number][] = [
   ['Black', 'Small', 925, 25],
 ]
 
-const db = openWarehouse()
-const stock = inventory(db)
+const pool = connect()
 try {
-  db.exec('BEGIN IMMEDIATE')
-  if (db.prepare('SELECT 1 FROM ducks LIMIT 1').get()) {
-    console.log('Existing warehouse left unchanged.')
-  } else {
-    for (const [color, size, priceCents, quantity] of sample) {
-      stock.add({ color, size, priceCents, quantity })
-    }
-    console.log('Added eight sample stock lines.')
-  }
-  db.exec('COMMIT')
+  await ensureSchema(pool)
+  const inserted = await transaction(pool, async conn => {
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT id FROM ducks LIMIT 1 FOR UPDATE')
+    if (rows.length) return false
+    await conn.query('INSERT INTO ducks (color, size, price_cents, quantity) VALUES ?', [sample])
+    return true
+  })
+  console.log(inserted ? 'Added eight sample stock lines.' : 'Existing warehouse left unchanged.')
 } finally {
-  db.close()
+  await pool.end()
 }
