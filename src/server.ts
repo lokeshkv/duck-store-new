@@ -1,13 +1,22 @@
 import express from 'express'
 import { existsSync } from 'node:fs'
+import { reviewerAccess } from './reviewer.ts'
 import { createApp } from './app.ts'
 import { inventory, openWarehouse } from './warehouse/inventory.ts'
 
 const db = openWarehouse()
-const app = createApp(inventory(db))
+const app = express()
+app.disable('x-powered-by')
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3000)
 const dev = process.argv.includes('--dev')
+
+app.get('/healthz', (_req, res) => res.sendStatus(200))
+const local = ['127.0.0.1', 'localhost', '::1'].includes(host)
+if (!local || process.env.RENDER || process.env.DEMO_PASSWORD) {
+  app.use(reviewerAccess(process.env.DEMO_PASSWORD))
+}
+app.use(createApp(inventory(db)))
 
 if (dev) {
   const { createServer } = await import('vite')

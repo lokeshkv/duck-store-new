@@ -115,4 +115,19 @@ Playwright starts an isolated app on port 4319 with an in-memory database. It ex
 - `src/app.ts` and `src/validation.ts` handle HTTP, validation and error mapping.
 - `web/` contains the React UI and its typed API client.
 
-The server binds to loopback by default. This local exercise has no authentication and should stay private. OpenAI Codex generated the initial implementation and tests. The Git history preserves those commits and subsequent changes.
+## Optional hosted review
+
+The default local server binds to loopback and needs no login. The included [Render Blueprint](render.yaml) runs the same build as one free Node web service. The reviewer login covers the UI, static files and API. Only the health check at `/healthz` is open.
+
+1. Push this repository to GitHub with its history intact. Keep `render.yaml` and `package.json` at the repository root.
+2. In the [Render dashboard](https://dashboard.render.com/), select **New → Blueprint**, connect the repository and select the branch to deploy.
+3. Verify the plan shows one free web service. Set `DEMO_PASSWORD` to a unique random password, ideally 20 or more ASCII letters and digits. Set it in Render only. Deploy the Blueprint.
+4. Test the assigned HTTPS URL in a private window with username `reviewer` and the password from step 3. The same credentials apply to API requests. For example, replace the host below and let curl prompt for the password.
+
+```sh
+curl -u reviewer -H "Content-Type: application/json" --data-binary "@docs/quote.json" https://YOUR-SERVICE.onrender.com/api/quotes
+```
+
+Use sample data only. All reviewers can modify the shared inventory. The [free service](https://render.com/docs/free) sleeps after inactivity and the first request can take about a minute. Local SQLite changes are lost when the instance sleeps, restarts or redeploys. The startup command seeds a fresh database each time the file is lost. Use a local checkout to test durable persistence. Remove the demo after the review.
+
+OpenAI Codex generated the initial implementation and tests. The Git history preserves those commits and subsequent changes.

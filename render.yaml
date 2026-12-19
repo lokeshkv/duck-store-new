@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: duck-store-review
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run seed && npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: DEMO_PASSWORD
+        sync: false
