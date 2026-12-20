@@ -1,0 +1,744 @@
+{
+  "info": {
+    "name": "Duck Store • Pricing API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run the full collection from top to bottom against the original demo stock. The server must be running. Change baseUrl for a different local port. All requests are read-only. Quotes never place orders. The first and last requests compare the warehouse before and after the quotes. The expected 400 and 409 responses are intentional."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Stock before quotes",
+      "request": {
+        "method": "GET",
+        "description": "Capture the current stock in a temporary collection variable.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/ducks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ducks"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse returned a list\", () => pm.expect(responseBodyJSON).to.be.an(\"array\"));",
+              "pm.collectionVariables.set(\"beforeQuotes\", JSON.stringify(responseBodyJSON));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "India by sea | 101 ducks, volume discount",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $1,389.80. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 101,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(10);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(101);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Cardboard\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Moisture-absorbing beads\", \"Bubble-wrap bags\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([101000, -20200, -1010, 19190, 40000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(1389.8);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "India by sea | 100 ducks, no volume discount",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $1,580.00. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 100,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(10);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(100);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Cardboard\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Moisture-absorbing beads\", \"Bubble-wrap bags\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([100000, -1000, 19000, 40000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(1580);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "USA by air | 1,000 ducks, full freight",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $39,700.00. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 1000,\n  \"country\": \"USA\",\n  \"shippingMode\": \"Air\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(10);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(1000);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Cardboard\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Polystyrene balls\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([1000000, -200000, -10000, 180000, 3000000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(39700);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "USA by air | 1,001 ducks, discounted freight",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $35,235.20. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 1001,\n  \"country\": \"USA\",\n  \"shippingMode\": \"Air\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(10);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(1001);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Cardboard\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Polystyrene balls\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([1001000, -200200, -10010, 180180, 3003000, -450450]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(35235.2);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bolivia by air | small, plastic and bubble wrap",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $80.91. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Green\",\n  \"size\": \"Small\",\n  \"quantity\": 2,\n  \"country\": \"Bolivia\",\n  \"shippingMode\": \"Air\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(8.5);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(2);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Plastic\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Bubble-wrap bags\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([1700, 170, 221, 6000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(80.91);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Canada by land | large, wood and default destination rate",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $56.00. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"Large\",\n  \"quantity\": 2,\n  \"country\": \"Canada\",\n  \"shippingMode\": \"Land\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(15);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(2);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Wood\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Polystyrene balls\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([3000, 150, 450, 2000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(56);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "USA by air | extra large, wood and rounding",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $57.05. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Black\",\n  \"size\": \"XLarge\",\n  \"quantity\": 1,\n  \"country\": \"USA\",\n  \"shippingMode\": \"Air\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(21.99);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(1);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Wood\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Polystyrene balls\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([2199, 110, 396, 3000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(57.05);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "India by sea | extra small, half-cent rounding",
+      "request": {
+        "method": "POST",
+        "description": "Expected total $406.13. Each amount is checked in order, starting with merchandise.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"XSmall\",\n  \"quantity\": 1,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Warehouse price, quantity and currency\", () => {",
+              "  pm.expect(responseBodyJSON.unitPrice).to.equal(4.75);",
+              "  pm.expect(responseBodyJSON.quantity).to.equal(1);",
+              "  pm.expect(responseBodyJSON.currency).to.equal(\"USD\");",
+              "});",
+              "pm.test(\"Package and protection\", () => {",
+              "  pm.expect(responseBodyJSON.packageType).to.equal(\"Plastic\");",
+              "  pm.expect(responseBodyJSON.protectionTypes).to.have.members([\"Moisture-absorbing beads\", \"Bubble-wrap bags\"]);",
+              "});",
+              "pm.test(\"Each adjustment and final amount in cents\", () => {",
+              "  const amounts = responseBodyJSON.breakdown.map(line => Math.round(line.amount * 100));",
+              "  pm.expect(amounts).to.eql([475, 48, 90, 40000]);",
+              "  pm.expect(responseBodyJSON.breakdown.every(line => !!line.label)).to.be.true;",
+              "  pm.expect(responseBodyJSON.totalToPay).to.equal(406.13);",
+              "  pm.expect(amounts.reduce((a,b) => a+b, 0)).to.equal(Math.round(responseBodyJSON.totalToPay * 100));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rejection | Quantity zero",
+      "request": {
+        "method": "POST",
+        "description": "This negative test expects HTTP 400 and invalid_input.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 0,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Expected error code\", () => pm.expect(responseBodyJSON.code).to.equal(\"invalid_input\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rejection | Client supplies a price",
+      "request": {
+        "method": "POST",
+        "description": "This negative test expects HTTP 400 and invalid_input.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 101,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\",\n  \"price\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Expected error code\", () => pm.expect(responseBodyJSON.code).to.equal(\"invalid_input\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rejection | Unsupported shipping mode",
+      "request": {
+        "method": "POST",
+        "description": "This negative test expects HTTP 400 and invalid_input.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 101,\n  \"country\": \"India\",\n  \"shippingMode\": \"Rail\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Expected error code\", () => pm.expect(responseBodyJSON.code).to.equal(\"invalid_input\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rejection | Insufficient stock",
+      "request": {
+        "method": "POST",
+        "description": "This negative test expects HTTP 409 and stock_unavailable.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/quotes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "quotes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"color\": \"Yellow\",\n  \"size\": \"Medium\",\n  \"quantity\": 1251,\n  \"country\": \"India\",\n  \"shippingMode\": \"Sea\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Expected error code\", () => pm.expect(responseBodyJSON.code).to.equal(\"stock_unavailable\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stock after quotes",
+      "request": {
+        "method": "GET",
+        "description": "Compare every stock record with the first request. No stock should have been deducted.",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/ducks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ducks"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const responseBodyJSON = pm.response.json();",
+              "pm.test(\"Quotes left all inventory unchanged\", () => {",
+              "  const before = pm.collectionVariables.get(\"beforeQuotes\");",
+              "  pm.expect(before, \"Run Stock before quotes first\").to.be.a(\"string\");",
+              "  pm.expect(responseBodyJSON).to.eql(JSON.parse(before));",
+              "});",
+              "pm.collectionVariables.unset(\"beforeQuotes\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

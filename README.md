@@ -1,6 +1,8 @@
 # Duck Store
 
-Manage rubber duck inventory and request itemized USD quotes. Express serves the React frontend and the REST API on one port. MySQL 8.4 with InnoDB stores inventory. The backend uses TypeScript and the `mysql2` promise API.
+The React warehouse manages stock. The Store module exposes one endpoint, `POST /api/quotes`, which returns packaging, protection and an itemized USD total. Express serves the UI and API on the same port. Both use the same MySQL inventory.
+
+[Run locally](#run-locally) · [Try a quote](#try-a-quote) · [Design decisions](#design-decisions) · [Verification](#verification) · [Hosted review](#optional-hosted-review)
 
 ## Run locally
 
@@ -69,6 +71,8 @@ The sample stock includes 1,250 yellow medium ducks at $10 each. The expected re
 }
 ```
 
+For a fuller walkthrough, import the [Postman collection](docs/Duck_Store.postman_collection.json) and run it in order on fresh demo stock. It compares stock before and after the quotes. The 400 and 409 responses in the rejection cases are expected. If you changed the port, edit the collection variable `baseUrl`.
+
 ## API
 
 Use JSON for POST and PATCH requests. The warehouse UI uses the same routes.
@@ -89,6 +93,12 @@ Errors contain `code` and `message`, plus field-level `issues` for validation fa
 
 ## Design decisions
 
+![Warehouse writes, quote reads and an example receipt](docs/architecture.svg)
+
+[Edit this diagram in draw.io](docs/architecture.drawio)
+
+The two modules share one TypeScript service. A quote needs one inventory lookup. A second service would add a network dependency to that lookup. The `mysql2` calls keep the unique index, transaction and conditional updates visible in SQL. The pricing functions take an order and a unit price, so they can run independently of Express and MySQL.
+
 ### Inventory
 
 - **Concurrent adds.** A unique InnoDB index covers color, size, price in cents and a generated column. That column is 1 for active records and NULL for deleted ones. This allows any number of historical rows and just one active match. One `INSERT ... ON DUPLICATE KEY UPDATE` increments quantity and version. Each POST represents a separate delivery, so submitting the same request twice adds both quantities. A client that loses a response should check stock before retrying. An increment beyond the limit fails with 409 and leaves the row untouched.
@@ -102,25 +112,37 @@ Errors contain `code` and `message`, plus field-level `issues` for validation fa
 - **Stock policy.** A quote is read-only. It never reserves or deducts units. Select the lowest price with sufficient stock for the whole order. If fulfilling the order would require splitting across prices, return 409. For example, if six units cost $8 each and ten cost $9 each, an order for seven uses $9. An order for eleven returns 409 because no single line covers it.
 - **Packaging and shipping.** The size table selects the material. Shipping strategies choose protection and calculate freight. They have no database or HTTP dependencies.
 - **Money.** Parse each unit price into integer cents. Calculate the bulk, package and country percentages independently against the merchandise subtotal. Round each signed adjustment to the nearest cent, with ties away from zero. Sum the rounded lines so the receipt always reconciles. Input bounds keep intermediate integer arithmetic within the safe range. USD numbers are serialized only at the API boundary.
-- **Thresholds.** The volume discount begins at 101 units. At 1,001 units the air discount applies only to freight and appears on its own line.
+- **Rates.** Wood adds 5%, plastic adds 10% and cardboard deducts 1%. The destination adds 18% for USA, 13% for Bolivia, 19% for India and 15% elsewhere. Sea costs $400 per order, land $10 per unit and air $30 per unit.
+- **Thresholds.** The 20% volume discount begins at 101 units. At 1,001 units the 15% air discount applies only to freight and appears on its own line.
+
+### Limits of the demo
+
+- A quote reflects stock at the instant of the lookup. A checkout would need to reserve or revalidate stock before taking payment.
+- A lost response to a delivery is ambiguous. Checking the current quantity helps a human reconcile it, but cannot prove which client added stock. An automated delivery client would need a unique delivery ID stored in the same transaction before it could retry safely.
+- The warehouse loads all active rows and filters in the browser. This keeps the small demo simple. A much larger catalog would need server-side filtering and pagination.
+- The hosted login is shared. Anyone with access can change the same inventory. Use sample data only.
 
 ## Verification
 
-```sh
-npm test
-npm run build
-```
-
-The Node test suite exercises the full packaging matrix, percentage bases, threshold boundaries, half-cent rounding, stock selection, deletion, validation and stale writes. One integration test races 40 HTTP requests against two independent Express servers using independent connection pools against the same MySQL table. It checks that one row holds all 200 units and all 40 versions were returned exactly once. Tests create and drop randomly named test tables. They leave the warehouse table alone. To run only the pure pricing and packaging tests without MySQL, use `npm run test:pricing`.
-
-For optional browser coverage, build first, then run the following.
+Start the local test database first. You can stop the web server during these checks. Integration and UI tests create randomly named tables and drop only their own tables. Never point the tests at a hosted review database.
 
 ```sh
+npm run check
 npx playwright install chromium
 npm run test:ui
+npm audit --audit-level=high
 ```
 
-Playwright starts an isolated app on an available loopback port with a fresh MySQL test table per test. It exercises the [shared form](docs/add-duck.png), merge behavior, filtering, edits and delete confirmation on desktop and mobile. Set `CHROMIUM_PATH` to use a local Chromium executable.
+`npm run check` runs ESLint, Prettier, TypeScript, the Vite build and the Node tests. Use `npm test` for just the Node suite, or `npm run test:pricing` without a database. Playwright starts its own server on a free loopback port and uses the built UI. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
+| Behavior | What the tests establish |
+| --- | --- |
+| [Warehouse form](tests/ui/warehouse.spec.ts) | Desktop and mobile users can add, merge, filter, edit and cancel or confirm deletion. An editor sees a warning when a delivery changes the open row. |
+| [Concurrent requests](tests/api.test.ts) | Two Express servers with separate MySQL pools receive 40 deliveries for the same variant. One row holds 200 units, with versions 1 through 40 returned exactly once. Racing an edit or deletion with a delivery cannot erase that delivery when using `If-Match`. |
+| [Inventory](tests/inventory.test.ts) | Deleted rows remain in MySQL and disappear from listings and quotes. Price collisions and quantity overflow leave existing stock intact. Equal quantities sort by ID. |
+| [Pricing and packaging](tests/pricing.test.ts) | All 15 size and shipping pairs, destination rates, 100/101 and 1,000/1,001 thresholds, half-cent rounding and the largest valid order are checked. |
+| [Quote API](tests/api.test.ts) | A client cannot supply its own price. The cheapest sufficient line wins, split orders fail, and a quote leaves stock unchanged. |
+| [Hosted access and readiness](tests/service.test.ts) | Public bindings require a password. The login protects static files and API routes. Removing the test table produces 503 and restoring it recovers 200. |
 
 ## Code map
 
@@ -132,20 +154,25 @@ Playwright starts an isolated app on an available loopback port with a fresh MyS
 
 ## Optional hosted review
 
-The app starts locally without a login on loopback. A public host requires a unique `DEMO_PASSWORD` in the deployment settings. The username is `reviewer`. The login covers the UI, assets and API. Only `/healthz` is open. Use HTTPS. All reviewers share the same stock. Keep credentials out of Git and remove the demo when the review ends.
+The app starts locally without a login on loopback. A public host requires a unique `DEMO_PASSWORD` in the deployment settings. The username is `reviewer`. The login covers the UI, assets and API. Only `GET /healthz` is open. It checks that the warehouse table is readable and returns 200 or a generic 503 within a 2.5-second timeout. Use HTTPS. All reviewers share the same stock. Keep credentials out of Git and remove the demo when the review ends.
 
 ### Railway with a private MySQL service
 
-1. Push the repository to GitHub with its Git history intact. In one Railway project, [add MySQL](https://docs.railway.com/databases/mysql) and wait for it to be ready. Keep MySQL private.
-2. Add the GitHub repository as a second service in that project. The root Dockerfile builds and runs the Node app. Set these **app service** variables before deployment. Use the actual database service name if it differs from `MySQL`.
-   - `MYSQL_URL` = `${{MySQL.MYSQL_URL}}` (reference to the database service)
-   - `DEMO_PASSWORD` = a unique random password for the reviewers
-   - `HOST` = `0.0.0.0`
-3. Deploy the app and select **Settings → Networking → Generate Domain** on the app service. Use the assigned HTTPS URL in a private window. Check [plan limits](https://docs.railway.com/pricing/free-plan) in the dashboard. Both services consume usage credits.
+1. Create a MySQL service and an app service in the same Railway project and environment. Connect the app to this repository. Keep database traffic on the private network.
+2. On the **app service**, set `MYSQL_URL` to `${{MySQL.MYSQL_URL}}`, using the actual MySQL service name. A variable on the database alone does not reach the app. Set `HOST` to `::`, select Node 24 and store a random `DEMO_PASSWORD` privately.
+3. The hosted review uses these settings. Explicitly select Railpack if the root Dockerfile is detected.
 
-### Render with an external MySQL provider
+| Railway setting | Value |
+| --- | --- |
+| Builder | Railpack |
+| Build command | `npm ci --include=dev && npm run build` |
+| Pre-deploy command | `npm run seed` |
+| Start command | `npm start` |
+| Health path and timeout | `/healthz`, 120 seconds |
 
-Connect the repository under **New → Blueprint** using [render.yaml](render.yaml). Set `MYSQL_URL` to the MySQL provider's external TLS connection string and set `DEMO_PASSWORD` separately. The Render web service does not provision MySQL. The database must be reachable from Render. The [free web service](https://render.com/docs/free) can sleep. Inventory remains in the separate MySQL database as long as that database is retained.
+Generate a public domain for the app and use HTTPS. If a deployment fails before Express starts, check the pre-deploy logs first. A missing or unresolved MySQL reference prevents seeding. Re-running the seed on a nonempty database preserves stock, including logical deletions.
+
+The [Dockerfile](Dockerfile) is an alternative to Railpack. Its entrypoint runs the seed and server itself. The optional [Render blueprint](render.yaml) needs a separate MySQL database.
 
 ### Check a hosted quote
 
