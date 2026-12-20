@@ -152,31 +152,6 @@ npm audit --audit-level=high
 - `src/app.ts` and `src/validation.ts` handle HTTP, validation and error mapping.
 - `web/` contains the React UI and its typed API client.
 
-## Optional hosted review
-
-The app starts locally without a login on loopback. A public host requires a unique `DEMO_PASSWORD` in the deployment settings. The username is `reviewer`. The login covers the UI, assets and API. Only `GET /healthz` is open. It checks that the warehouse table is readable and returns 200 or a generic 503 within a 2.5-second timeout. Use HTTPS. All reviewers share the same stock. Keep credentials out of Git and remove the demo when the review ends.
-
-### Railway with a private MySQL service
-
-1. Create a MySQL service and an app service in the same Railway project and environment. Connect the app to this repository. Keep database traffic on the private network.
-2. On the **app service**, set `MYSQL_URL` to `${{MySQL.MYSQL_URL}}`, using the actual MySQL service name. A variable on the database alone does not reach the app. Set `HOST` to `::`, select Node 24 and store a random `DEMO_PASSWORD` privately.
-3. The hosted review uses these settings. Explicitly select Railpack if the root Dockerfile is detected.
-
-| Railway setting | Value |
-| --- | --- |
-| Builder | Railpack |
-| Build command | `npm ci --include=dev && npm run build` |
-| Pre-deploy command | `npm run seed` |
-| Start command | `npm start` |
-| Health path and timeout | `/healthz`, 120 seconds |
-
-Generate a public domain for the app and use HTTPS. If a deployment fails before Express starts, check the pre-deploy logs first. A missing or unresolved MySQL reference prevents seeding. Re-running the seed on a nonempty database preserves stock, including logical deletions.
-
-The [Dockerfile](Dockerfile) is an alternative to Railpack. Its entrypoint runs the seed and server itself. The optional [Render blueprint](render.yaml) needs a separate MySQL database.
-
-### Check a hosted quote
-
-Replace the host with the deployed app's domain. Curl prompts for the reviewer password.
 
 ```sh
 curl -u reviewer -H "Content-Type: application/json" --data-binary "@docs/quote.json" https://YOUR-APP-HOST/api/quotes
