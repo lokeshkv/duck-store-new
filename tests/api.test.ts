@@ -130,3 +130,67 @@ test('a quote uses one sufficient price, excludes deleted stock and never reserv
   assert.equal((await fetch(ducks + '/' + cheap.id, { method: 'DELETE' })).status, 204)
   assert.equal((await (await quote(6)).json()).unitPrice, 9)
 })
+
+test('two editors share one version and exactly one replacement wins', async t => {
+  const server = await listen()
+  t.after(server.close)
+  const url = server.url + '/ducks'
+  const added = await send(url, item)
+  const { id } = await added.json()
+  const tag = added.headers.get('etag')!
+  const edits = await Promise.all([5, 8].map(quantity => send(url + '/' + id, { quantity }, 'PATCH', tag)))
+  assert.deepEqual(edits.map(r => r.status).sort(), [200, 412])
+  const winner = await edits.find(r => r.ok)!.json()
+  assert.equal(winner.version, 2)
+  assert.equal(winner.quantity, edits[0]!.ok ? 5 : 8)
+  assert.deepEqual(await (await fetch(url)).json(), [winner])
+})
+
+for (const method of ['PATCH', 'DELETE']) {
+  test(`a concurrent ${method} with If-Match cannot erase a delivery`, async t => {
+    const server = await listen()
+    t.after(server.close)
+    const url = server.url + '/ducks'
+    const added = await send(url, item)
+    const original = await added.json()
+    const path = url + '/' + original.id
+    const tag = added.headers.get('etag')!
+    const [change, delivery] = await Promise.all([
+      method === 'DELETE'
+        ? fetch(path, { method, headers: { 'If-Match': tag } })
+        : send(path, { quantity: 5 }, method, tag),
+      send(url, { ...item, quantity: 2 }),
+    ])
+
+    // Either operation can take the row lock first. Only these final states are valid.
+    const saved = await delivery.json()
+    assert.deepEqual(await (await fetch(url)).json(), [saved])
+    if (change.status === 412) {
+      assert.equal(delivery.status, 200)
+      assert.deepEqual(saved, { ...original, quantity: 103, version: 2 })
+    } else if (method === 'DELETE') {
+      assert.equal(change.status, 204)
+      assert.equal(delivery.status, 201)
+      assert.notEqual(saved.id, original.id)
+      assert.deepEqual(saved, { ...original, id: saved.id, quantity: 2, version: 1 })
+    } else {
+      assert.equal(change.status, 200)
+      assert.equal(delivery.status, 200)
+      assert.deepEqual(saved, { ...original, quantity: 7, version: 3 })
+    }
+  })
+}
+
+test('oversized bodies and malformed versions leave stock untouched', async t => {
+  const server = await listen()
+  t.after(server.close)
+  const url = server.url + '/ducks'
+  const row = await (await send(url, item)).json()
+  assert.equal((await send(url, { ...item, price: '0'.repeat(17_000) })).status, 413)
+  for (const tag of ['1', '"0"', '"1.5"', '*']) {
+    const response = await send(url + '/' + row.id, { quantity: 0 }, 'PATCH', tag)
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).code, 'invalid_version')
+  }
+  assert.deepEqual(await (await fetch(url)).json(), [row])
+})

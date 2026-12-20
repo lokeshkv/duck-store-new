@@ -72,3 +72,11 @@ test('half-cent discounts and charges round away from zero before summing', () =
   )
   assert.equal(result.totalToPay, 400.59)
 })
+
+test('the largest accepted plastic air order reconciles to the cent', () => {
+  // 1,000,000 × $999,999.99, then −20%, +10%, +19% and $25.50 per unit for freight.
+  const quote = priceOrder({ ...order, size: 'Small', shippingMode: 'Air', quantity: 1_000_000 }, 99_999_999)
+  assert.equal(quote.totalToPay, 1_090_025_489_100)
+  const receiptCents = quote.breakdown.reduce((sum, line) => sum + Math.round(line.amount * 100), 0)
+  assert.equal(receiptCents, 109_002_548_910_000)
+})

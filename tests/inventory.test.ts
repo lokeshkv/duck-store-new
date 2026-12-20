@@ -45,3 +45,14 @@ test('select cheapest sufficient lot and keep deleted records out of both querie
   )
   assert.notEqual((await store.add(item)).id, restored.id)
 })
+
+test('sort by descending stock, breaking ties by stable ID even after edits', async t => {
+  const { store, close } = await fixture()
+  t.after(close)
+  const a = await store.add(item)
+  const b = await store.add({ ...item, color: 'Black' })
+  const c = await store.add({ ...item, color: 'Yellow', quantity: 4 })
+  assert.deepEqual(await store.list(), [c, a, b])
+  const empty = await store.update(c.id, { quantity: 0 }, c.version)
+  assert.deepEqual(await store.list(), [a, b, empty])
+})

@@ -56,3 +56,23 @@ for (const width of [1280, 390]) {
     await expect(page.getByText('Your warehouse is empty')).toBeVisible()
   })
 }
+
+test('a stale warehouse form warns the editor and preserves the new delivery', async ({
+  page,
+  request,
+  warehouseURL,
+}) => {
+  const url = warehouseURL + '/api/ducks'
+  const data = { color: 'Red', size: 'Medium', price: 12, quantity: 5 }
+  expect((await request.post(url, { data })).status()).toBe(201)
+  await page.goto(warehouseURL)
+  await page.getByRole('button', { name: /Edit #/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Quantity').fill('1')
+  expect((await request.post(url, { data })).status()).toBe(200)
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(dialog.getByText(/Stock changed since/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByText('1 variant · 10 units in stock')).toBeVisible()
+})
