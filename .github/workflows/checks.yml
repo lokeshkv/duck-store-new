@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # The pinned Playwright release supports Chromium on 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       mysql:
