@@ -4,6 +4,7 @@ import type { Duck, StockRow } from './catalog.ts'
 import type { Inventory } from './warehouse/inventory.ts'
 import { priceOrder } from './store/pricing.ts'
 import { addInput, editInput, orderInput, positiveId, expectedVersion } from './validation.ts'
+import { reviewerAccess } from './reviewer.ts'
 import { Problem } from './problem.ts'
 
 function asDuck({ priceCents, ...rest }: StockRow): Duck {
@@ -31,18 +32,33 @@ const errors: ErrorRequestHandler = (error, _req, res, next) => {
   }
   if (
     [1205, 1213, 1040].includes(error.errno) ||
-    ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(error.code)
+    ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'PROTOCOL_CONNECTION_LOST'].includes(error.code)
   ) {
-    res.status(503).json({ code: 'database_busy', message: 'Database is busy. Retry shortly.' })
+    res.status(503).json({
+      code: 'database_busy',
+      message: 'Database unavailable. Check current stock before retrying a change.',
+    })
     return
   }
   console.error('Request failed', error.code ?? error.name)
   res.status(500).json({ code: 'internal_error', message: 'Could not complete the request.' })
 }
 
-export function createApp(stock: Inventory) {
+export type Access = { host: string; password?: string; hosted?: boolean }
+
+export function createApp(stock: Inventory, access: Access) {
   const app = express()
   app.disable('x-powered-by')
+  // Railway checks this before routing traffic. Never expose database errors or inventory.
+  app.get('/healthz', async (_req, res) => {
+    res.set('Cache-Control', 'no-store')
+    res.sendStatus((await stock.ready()) ? 200 : 503)
+  })
+  const loopback = ['127.0.0.1', 'localhost', '::1'].includes(access.host)
+  if (!loopback || access.hosted || access.password) {
+    app.use(reviewerAccess(access.password))
+  }
+
   const api = express.Router()
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')

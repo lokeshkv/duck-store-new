@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import express from 'express'
-import { createApp } from '../../src/app.ts'
+import { createApp, type Access } from '../../src/app.ts'
 import { inventory } from '../../src/warehouse/inventory.ts'
 import { connect, ensureSchema } from '../../src/warehouse/database.ts'
 
@@ -30,9 +30,9 @@ export async function fixture(sharedTable?: string) {
   }
 }
 
-export async function listen(sharedTable?: string) {
+export async function listen(sharedTable?: string, access: Access = { host: '127.0.0.1' }) {
   const db = await fixture(sharedTable)
-  const app = createApp(db.store)
+  const app = createApp(db.store, access)
   app.use(express.static('dist'))
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -41,6 +41,7 @@ export async function listen(sharedTable?: string) {
     origin,
     url: origin + '/api',
     table: db.name,
+    pool: db.pool,
     async close() {
       await new Promise<void>(resolve => server.close(() => resolve()))
       await db.close()

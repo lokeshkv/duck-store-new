@@ -26,7 +26,27 @@ export function inventory(pool: Pool, name = 'ducks') {
     )
   }
 
+  // Share a pending probe so a slow database cannot fill the pool with health checks.
+  let probe: Promise<boolean> | undefined
   return {
+    async ready(): Promise<boolean> {
+      probe ??= pool
+        .query({ sql: `SELECT ${columns} FROM ${table} LIMIT 1`, timeout: 2000 })
+        .then(
+          () => true,
+          () => false,
+        )
+        .finally(() => {
+          probe = undefined
+        })
+      // Pool acquisition can take longer than the query timeout.
+      let timer: NodeJS.Timeout | undefined
+      const deadline = new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(false), 2500)
+      })
+      return Promise.race([probe, deadline]).finally(() => clearTimeout(timer))
+    },
+
     async list(): Promise<StockRow[]> {
       const [rows] = await pool.query<Row[]>(
         `SELECT ${columns} FROM ${table} WHERE deleted = 0 ORDER BY quantity DESC, id`,

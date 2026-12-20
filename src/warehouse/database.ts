@@ -7,6 +7,8 @@ if (existsSync('.env')) loadEnvFile()
 
 export function connect() {
   const env = process.env
+  // A thrown URL constructor error includes the complete input, including credentials.
+  if (env.MYSQL_URL && !URL.canParse(env.MYSQL_URL)) throw new Error('Invalid MYSQL_URL.')
   const url = env.MYSQL_URL ? new URL(env.MYSQL_URL) : null
   if (url && url.protocol !== 'mysql:') throw new Error('MYSQL_URL must use mysql://')
   const host = url?.hostname || env.MYSQL_HOST || '127.0.0.1'
