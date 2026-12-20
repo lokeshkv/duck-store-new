@@ -39,6 +39,9 @@ test('select cheapest sufficient lot and keep deleted records out of both querie
   const [history] = await pool.execute<RowDataPacket[]>(
     `SELECT id FROM ${name} WHERE deleted = 1 ORDER BY id`,
   )
-  assert.deepEqual(history.map(row => row.id), [cheap.id, restored.id])
+  assert.deepEqual(
+    history.map(row => row.id),
+    [cheap.id, restored.id],
+  )
   assert.notEqual((await store.add(item)).id, restored.id)
 })

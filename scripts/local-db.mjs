@@ -9,5 +9,7 @@ if (!existsSync('.env')) {
 }
 loadEnvFile()
 if (process.env.MYSQL_URL || !process.env.MYSQL_PASSWORD) {
-  throw new Error('For an existing database, skip db:up and use npm run demo. Local Compose needs MYSQL_PASSWORD in .env.')
+  throw new Error(
+    'For an existing database, skip db:up and use npm run demo. Local Compose needs MYSQL_PASSWORD in .env.',
+  )
 }

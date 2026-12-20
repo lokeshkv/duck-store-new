@@ -5,9 +5,9 @@ export const shippingModes = ['Land', 'Air', 'Sea'] as const
 export const maxQuantity = 1_000_000
 export const maxPriceCents = 99_999_999
 
-export type Color = typeof colors[number]
-export type Size = typeof sizes[number]
-export type ShippingMode = typeof shippingModes[number]
+export type Color = (typeof colors)[number]
+export type Size = (typeof sizes)[number]
+export type ShippingMode = (typeof shippingModes)[number]
 export type Variant = { color: Color; size: Size }
 export type Stock = Variant & { quantity: number; priceCents: number }
 export type StockRow = Stock & { id: number; version: number }

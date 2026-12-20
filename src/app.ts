@@ -29,7 +29,10 @@ const errors: ErrorRequestHandler = (error, _req, res, next) => {
     res.status(error.status).json({ code: 'invalid_body', message: 'Use a JSON body under 16 KB.' })
     return
   }
-  if ([1205, 1213, 1040].includes(error.errno) || ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(error.code)) {
+  if (
+    [1205, 1213, 1040].includes(error.errno) ||
+    ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(error.code)
+  ) {
     res.status(503).json({ code: 'database_busy', message: 'Database is busy. Retry shortly.' })
     return
   }
@@ -55,10 +58,17 @@ export function createApp(stock: Inventory) {
   })
   api.post('/ducks', async (req, res) => {
     const row = await stock.add(addInput.parse(req.body))
-    res.status(row.version === 1 ? 201 : 200).set('ETag', `"${row.version}"`).json(asDuck(row))
+    res
+      .status(row.version === 1 ? 201 : 200)
+      .set('ETag', `"${row.version}"`)
+      .json(asDuck(row))
   })
   api.patch('/ducks/:id', async (req, res) => {
-    const row = await stock.update(positiveId(req.params.id), editInput.parse(req.body), expectedVersion(req.get('If-Match')))
+    const row = await stock.update(
+      positiveId(req.params.id),
+      editInput.parse(req.body),
+      expectedVersion(req.get('If-Match')),
+    )
     res.set('ETag', `"${row.version}"`).json(asDuck(row))
   })
   api.delete('/ducks/:id', async (req, res) => {
@@ -72,7 +82,9 @@ export function createApp(stock: Inventory) {
     res.json(priceOrder(order, offer.priceCents))
   })
 
-  api.use((_req, _res) => { throw new Problem(404, 'not_found', 'Unknown API route.') })
+  api.use(() => {
+    throw new Problem(404, 'not_found', 'Unknown API route.')
+  })
   api.use(errors)
   app.use('/api', api)
   return app

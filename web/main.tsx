@@ -27,13 +27,16 @@ function Warehouse() {
       setRows(updated)
       setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
     } catch {
-      if (request === sequence.current) setError('Unable to refresh stock. Check the connection and try again.')
+      if (request === sequence.current)
+        setError('Unable to refresh stock. Check the connection and try again.')
     } finally {
       if (request === sequence.current) setLoading(false)
     }
   }
 
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => {
+    void refresh()
+  }, [])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(''), 4200)
@@ -42,38 +45,70 @@ function Warehouse() {
 
   const units = rows?.reduce((sum, row) => sum + row.quantity, 0) ?? 0
 
-  return <>
-    <header className="top">
-      <div className="wrap">
-        <div className="brand"><img src="/Yellow.png" width="48" height="48" alt="" />Duck Store</div>
-        <div className="sync">
-          {lastSync && <span>Last updated {lastSync}</span>}
-          <button className="secondary" disabled={loading} onClick={refresh}>
-            <RefreshCw className={loading ? 'spin' : ''} />Refresh
+  return (
+    <>
+      <header className="top">
+        <div className="wrap">
+          <div className="brand">
+            <img src="/Yellow.png" width="48" height="48" alt="" />
+            Duck Store
+          </div>
+          <div className="sync">
+            {lastSync && <span>Last updated {lastSync}</span>}
+            <button className="secondary" disabled={loading} onClick={refresh}>
+              <RefreshCw className={loading ? 'spin' : ''} />
+              Refresh
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="intro">
+          <div>
+            <h1>Duck Warehouse</h1>
+            {rows && (
+              <p>
+                {count(rows.length)} {rows.length === 1 ? 'variant' : 'variants'}
+                <span> · </span>
+                {count(units)} {units === 1 ? 'unit' : 'units'} in stock
+              </p>
+            )}
+          </div>
+          <button className="primary" onClick={() => setAction({ kind: 'add' })} disabled={!rows}>
+            <Plus />
+            Add duck
           </button>
         </div>
-      </div>
-    </header>
-    <main className="wrap">
-      <div className="intro">
-        <div>
-          <h1>Duck Warehouse</h1>
-          {rows && <p>{count(rows.length)} {rows.length === 1 ? 'variant' : 'variants'}<span> · </span>{count(units)} {units === 1 ? 'unit' : 'units'} in stock</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {rows ? <StockTable rows={rows} open={setAction} /> : loading && <p role="status">Loading stock…</p>}
+      </main>
+      {action && (
+        <StockModal
+          action={action}
+          rows={rows ?? []}
+          onClose={() => setAction(null)}
+          onDone={message => {
+            setAction(null)
+            setNotice(message)
+            void refresh()
+          }}
+        />
+      )}
+      {notice && (
+        <div role="status" className="toast">
+          <CheckCircle2 />
+          {notice}
+          <button aria-label="Dismiss" onClick={() => setNotice('')}>
+            <X />
+          </button>
         </div>
-        <button className="primary" onClick={() => setAction({ kind: 'add' })} disabled={!rows}><Plus />Add duck</button>
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      {rows ? <StockTable rows={rows} open={setAction} /> : loading && <p role="status">Loading stock…</p>}
-    </main>
-    {action && <StockModal action={action} rows={rows ?? []} onClose={() => setAction(null)} onDone={message => {
-      setAction(null)
-      setNotice(message)
-      void refresh()
-    }} />}
-    {notice && <div role="status" className="toast"><CheckCircle2 />{notice}
-      <button aria-label="Dismiss" onClick={() => setNotice('')}><X /></button>
-    </div>}
-  </>
+      )}
+    </>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(<Warehouse />)

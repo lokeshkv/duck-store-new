@@ -17,7 +17,9 @@ export async function fixture(sharedTable?: string) {
     throw error
   }
   return {
-    name, pool, store: inventory(pool, name),
+    name,
+    pool,
+    store: inventory(pool, name),
     async close() {
       try {
         if (!sharedTable) await pool.query(`DROP TABLE IF EXISTS ${name}`)
@@ -36,7 +38,9 @@ export async function listen(sharedTable?: string) {
   await once(server, 'listening')
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   return {
-    origin, url: origin + '/api', table: db.name,
+    origin,
+    url: origin + '/api',
+    table: db.name,
     async close() {
       await new Promise<void>(resolve => server.close(() => resolve()))
       await db.close()

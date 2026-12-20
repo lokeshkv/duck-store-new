@@ -8,12 +8,16 @@ const order: Order = { size: 'Medium', color: 'Red', quantity: 101, country: 'In
 
 test('every size and shipping mode selects the right container and fillers', () => {
   for (const size of sizes) {
-    const box = { Small: 'Plastic', XSmall: 'Plastic', Medium: 'Cardboard', Large: 'Wood', XLarge: 'Wood' }[size]
+    const box = { Small: 'Plastic', XSmall: 'Plastic', Medium: 'Cardboard', Large: 'Wood', XLarge: 'Wood' }[
+      size
+    ]
     assert.deepEqual(packaging(size, 'Sea'), {
-      packageType: box, protectionTypes: ['Moisture-absorbing beads', 'Bubble-wrap bags'],
+      packageType: box,
+      protectionTypes: ['Moisture-absorbing beads', 'Bubble-wrap bags'],
     })
     assert.deepEqual(packaging(size, 'Air'), {
-      packageType: box, protectionTypes: [box === 'Plastic' ? 'Bubble-wrap bags' : 'Polystyrene balls'],
+      packageType: box,
+      protectionTypes: [box === 'Plastic' ? 'Bubble-wrap bags' : 'Polystyrene balls'],
     })
     assert.deepEqual(packaging(size, 'Land'), { packageType: box, protectionTypes: ['Polystyrene balls'] })
   }
@@ -24,31 +28,47 @@ test('101 medium ducks to India by sea, itemized against the original subtotal',
   assert.deepEqual(result.breakdown, [
     { label: 'Merchandise', amount: 1010 },
     { label: 'Volume discount (-20%)', amount: -202 },
-    { label: 'Cardboard (-1%)', amount: -10.10 },
-    { label: 'Destination (19%)', amount: 191.90 },
+    { label: 'Cardboard (-1%)', amount: -10.1 },
+    { label: 'Destination (19%)', amount: 191.9 },
     { label: 'Sea freight', amount: 400 },
   ])
-  assert.equal(result.totalToPay, 1389.80)
+  assert.equal(result.totalToPay, 1389.8)
 })
 
 test('volume discount begins at 101 and air discount begins at 1001, on freight alone', () => {
   // A $10 large duck, wood +5%, USA +18%. Air freight is $30 per unit.
-  for (const [quantity, expected] of [[100, 4230], [101, 4070.30], [1000, 40300], [1001, 35835.80]] as const) {
+  for (const [quantity, expected] of [
+    [100, 4230],
+    [101, 4070.3],
+    [1000, 40300],
+    [1001, 35835.8],
+  ] as const) {
     const quote = priceOrder({ ...order, size: 'Large', country: 'USA', shippingMode: 'Air', quantity }, 1000)
     assert.equal(quote.totalToPay, expected)
     assert.equal(quote.breakdown.length, quantity === 100 ? 4 : quantity === 1001 ? 6 : 5)
-    if (quantity === 1001) assert.equal(quote.breakdown.at(-1)?.amount, -4504.50)
+    if (quantity === 1001) assert.equal(quote.breakdown.at(-1)?.amount, -4504.5)
   }
 })
 
 test('plastic and land charges, country aliases and fallback', () => {
-  for (const [country, expected] of [['Bolivia', 44.60], ['Japan', 45], ['u.s.a.', 45.60], ['IN', 45.80]] as const) {
-    assert.equal(priceOrder({ ...order, country, quantity: 2, size: 'XSmall', shippingMode: 'Land' }, 1000).totalToPay, expected)
+  for (const [country, expected] of [
+    ['Bolivia', 44.6],
+    ['Japan', 45],
+    ['u.s.a.', 45.6],
+    ['IN', 45.8],
+  ] as const) {
+    assert.equal(
+      priceOrder({ ...order, country, quantity: 2, size: 'XSmall', shippingMode: 'Land' }, 1000).totalToPay,
+      expected,
+    )
   }
 })
 
 test('half-cent discounts and charges round away from zero before summing', () => {
   const result = priceOrder({ ...order, quantity: 1 }, 50)
-  assert.deepEqual(result.breakdown.map(line => line.amount), [0.50, -0.01, 0.10, 400])
+  assert.deepEqual(
+    result.breakdown.map(line => line.amount),
+    [0.5, -0.01, 0.1, 400],
+  )
   assert.equal(result.totalToPay, 400.59)
 })

@@ -4,9 +4,16 @@ import { packaging, type PackageType } from './packaging.ts'
 type Line = { label: string; cents: number }
 const packageRates: Record<PackageType, number> = { Wood: 5, Cardboard: -1, Plastic: 10 }
 const destinationRates = new Map([
-  ['usa', 18], ['us', 18], ['united states', 18], ['united states of america', 18],
-  ['bolivia', 13], ['bo', 13], ['bol', 13],
-  ['india', 19], ['in', 19], ['ind', 19],
+  ['usa', 18],
+  ['us', 18],
+  ['united states', 18],
+  ['united states of america', 18],
+  ['bolivia', 13],
+  ['bo', 13],
+  ['bol', 13],
+  ['india', 19],
+  ['in', 19],
+  ['ind', 19],
 ])
 
 // Round a signed adjustment to the nearest cent, half away from zero.

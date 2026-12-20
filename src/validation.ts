@@ -4,7 +4,8 @@ import { Problem } from './problem.ts'
 
 const variant = { color: z.enum(colors), size: z.enum(sizes) }
 const units = z.number().int().min(0).max(maxQuantity)
-const price = z.union([z.number(), z.string()])
+const price = z
+  .union([z.number(), z.string()])
   .transform(value => String(value).trim())
   .pipe(z.string().regex(/^\d{1,6}(?:\.\d{1,2})?$/, 'Use USD with at most two decimal places.'))
   .transform(value => {
@@ -13,16 +14,25 @@ const price = z.union([z.number(), z.string()])
   })
   .pipe(z.number().int().positive().max(maxPriceCents))
 
-export const addInput = z.strictObject({ ...variant, price, quantity: units.positive() })
+export const addInput = z
+  .strictObject({ ...variant, price, quantity: units.positive() })
   .transform(({ price, ...fields }) => ({ ...fields, priceCents: price }))
 
-export const editInput = z.strictObject({ price: price.optional(), quantity: units.optional() })
+export const editInput = z
+  .strictObject({ price: price.optional(), quantity: units.optional() })
   .refine(body => body.price !== undefined || body.quantity !== undefined, 'Provide price or quantity.')
   .transform(({ price, quantity }) => ({ priceCents: price, quantity }))
 
 export const orderInput = z.strictObject({
-  ...variant, quantity: units.positive(), shippingMode: z.enum(shippingModes),
-  country: z.string().trim().min(2).max(100).regex(/^[\p{L}][\p{L}\p{M} .,&’'()-]*$/u, 'Enter a country name or code.'),
+  ...variant,
+  quantity: units.positive(),
+  shippingMode: z.enum(shippingModes),
+  country: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[\p{L}][\p{L}\p{M} .,&’'()-]*$/u, 'Enter a country name or code.'),
 })
 
 export function positiveId(value: string) {

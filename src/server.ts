@@ -33,8 +33,10 @@ const server = app.listen(port, host, () => {
   console.log(`Duck Store is running at http://${host}:${port}`)
 })
 for (const event of ['SIGINT', 'SIGTERM']) {
-  process.once(event, () => server.close(async () => {
-    await db.end()
-    process.exit(0)
-  }))
+  process.once(event, () =>
+    server.close(async () => {
+      await db.end()
+      process.exit(0)
+    }),
+  )
 }

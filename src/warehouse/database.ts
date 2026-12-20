@@ -19,7 +19,9 @@ export function connect() {
   const local = ['127.0.0.1', 'localhost', '::1'].includes(host) || host.endsWith('.railway.internal')
   const ca = env.MYSQL_CA_CERT?.replaceAll('\\n', '\n')
   return createPool({
-    host, database, password,
+    host,
+    database,
+    password,
     port: Number(url ? url.port || 3306 : env.MYSQL_PORT || 3307),
     user: url ? decodeURIComponent(url.username) : env.MYSQL_USER || 'ducks',
     connectionLimit: 5,

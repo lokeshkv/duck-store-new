@@ -8,11 +8,11 @@ const materials = {
   XSmall: 'Plastic',
 } as const satisfies Record<Size, string>
 
-export type PackageType = typeof materials[Size]
+export type PackageType = (typeof materials)[Size]
 
 const protection: Record<ShippingMode, (box: PackageType) => string[]> = {
   Land: () => ['Polystyrene balls'],
-  Air: box => box === 'Plastic' ? ['Bubble-wrap bags'] : ['Polystyrene balls'],
+  Air: box => (box === 'Plastic' ? ['Bubble-wrap bags'] : ['Polystyrene balls']),
   Sea: () => ['Moisture-absorbing beads', 'Bubble-wrap bags'],
 }
 

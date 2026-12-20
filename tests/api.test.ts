@@ -27,7 +27,7 @@ test('create, merge, quote, update and delete via HTTP', async t => {
   assert.equal((await send(path, { quantity: 5 }, 'PATCH', added.headers.get('etag')!)).status, 412)
   const quote = await send(server.url + '/quotes', order)
   assert.equal(quote.status, 200)
-  assert.equal((await quote.json()).totalToPay, 1389.80)
+  assert.equal((await quote.json()).totalToPay, 1389.8)
   assert.equal((await (await fetch(url)).json())[0].quantity, 103)
   const edit = await send(path, { quantity: 0, price: 4.09 }, 'PATCH', merged.headers.get('etag')!)
   assert.deepEqual(await edit.json(), { ...row, quantity: 0, price: 4.09, version: 3 })
@@ -40,8 +40,19 @@ test('create, merge, quote, update and delete via HTTP', async t => {
 test('reject invalid quantities, prices, identity edits, unknown fields and client-supplied quote prices', async t => {
   const { url, close } = await listen()
   t.after(close)
-  for (const bad of [{ quantity: '1' }, { quantity: 0 }, { quantity: 0.5 }, { quantity: 1000001 },
-    { price: 1.234 }, { price: '1e4' }, { price: 0 }, { price: -5 }, { size: 'XL' }, { color: 'Blue' }, { deleted: true }]) {
+  for (const bad of [
+    { quantity: '1' },
+    { quantity: 0 },
+    { quantity: 0.5 },
+    { quantity: 1000001 },
+    { price: 1.234 },
+    { price: '1e4' },
+    { price: 0 },
+    { price: -5 },
+    { size: 'XL' },
+    { color: 'Blue' },
+    { deleted: true },
+  ]) {
     assert.equal((await send(url + '/ducks', { ...item, ...bad })).status, 400)
   }
   for (const bad of [{ price: 0.01 }, { country: '   ' }, { quantity: -8 }, { shippingMode: 'Train' }]) {
@@ -51,34 +62,48 @@ test('reject invalid quantities, prices, identity edits, unknown fields and clie
     assert.equal((await send(url + '/ducks/1', bad, 'PATCH')).status, 400)
   }
   assert.equal((await send(url + '/ducks/0', { quantity: 1 }, 'PATCH')).status, 400)
-  const malformed = await fetch(url + '/ducks', { method: 'POST', body: '{', headers: { 'Content-Type': 'application/json' } })
+  const malformed = await fetch(url + '/ducks', {
+    method: 'POST',
+    body: '{',
+    headers: { 'Content-Type': 'application/json' },
+  })
   assert.equal((await malformed.json()).code, 'invalid_json')
   assert.equal((await fetch(url + '/ducks', { method: 'POST', body: '{}' })).status, 415)
   assert.deepEqual(await (await fetch(url + '/ducks')).json(), [])
 })
 
-test('two HTTP servers race 40 adds through separate MySQL pools without losing units', { timeout: 30000 }, async t => {
-  const first = await listen()
-  const second = await listen(first.table).catch(async error => {
-    await first.close()
-    throw error
-  })
-  t.after(async () => {
-    await second.close()
-    await first.close()
-  })
-  const replies = await Promise.all(Array.from({ length: 40 }, (_, i) =>
-    send((i % 2 ? second : first).url + '/ducks', { ...item, quantity: i % 2 ? 3 : 7 })))
-  assert.equal(replies.filter(r => r.status === 201).length, 1)
-  assert.equal(replies.filter(r => r.status === 200).length, 39)
-  const writes = await Promise.all(replies.map(r => r.json()))
-  assert.equal(new Set(writes.map(r => r.id)).size, 1)
-  assert.deepEqual(writes.map(r => r.version).sort((a,b) => a - b), Array.from({ length: 40 }, (_, i) => i + 1))
-  const rows = await (await fetch(first.url + '/ducks')).json()
-  assert.equal(rows.length, 1)
-  assert.equal(rows[0].quantity, 200)
-  assert.equal(rows[0].version, 40)
-})
+test(
+  'two HTTP servers race 40 adds through separate MySQL pools without losing units',
+  { timeout: 30000 },
+  async t => {
+    const first = await listen()
+    const second = await listen(first.table).catch(async error => {
+      await first.close()
+      throw error
+    })
+    t.after(async () => {
+      await second.close()
+      await first.close()
+    })
+    const replies = await Promise.all(
+      Array.from({ length: 40 }, (_, i) =>
+        send((i % 2 ? second : first).url + '/ducks', { ...item, quantity: i % 2 ? 3 : 7 }),
+      ),
+    )
+    assert.equal(replies.filter(r => r.status === 201).length, 1)
+    assert.equal(replies.filter(r => r.status === 200).length, 39)
+    const writes = await Promise.all(replies.map(r => r.json()))
+    assert.equal(new Set(writes.map(r => r.id)).size, 1)
+    assert.deepEqual(
+      writes.map(r => r.version).sort((a, b) => a - b),
+      Array.from({ length: 40 }, (_, i) => i + 1),
+    )
+    const rows = await (await fetch(first.url + '/ducks')).json()
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].quantity, 200)
+    assert.equal(rows[0].version, 40)
+  },
+)
 
 test('a quote uses one sufficient price, excludes deleted stock and never reserves units', async t => {
   const { url, close } = await listen()
