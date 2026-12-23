@@ -1,5 +1,5 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise'
-import type { Stock, StockRow, Variant } from '../catalog.ts'
+import type { PriceLot, Stock, StockRow, Variant } from '../catalog.ts'
 import { Problem } from '../problem.ts'
 import { errorNumber, tableName, transaction } from './database.ts'
 
@@ -120,17 +120,17 @@ export function inventory(pool: Pool, name = 'ducks') {
       })
     },
 
-    async bestOffer(order: Variant & { quantity: number }): Promise<StockRow> {
-      const [rows] = await pool.execute<Row[]>(
+    async availableLots(order: Variant & { quantity: number }): Promise<PriceLot[]> {
+      // Each nonempty lot supplies at least one unit, so this limit cannot hide needed stock.
+      const [rows] = await pool.query<(RowDataPacket & PriceLot)[]>(
         `
-        SELECT ${columns} FROM ${table}
-        WHERE deleted = 0 AND color = ? AND size = ? AND quantity >= ?
-        ORDER BY price_cents LIMIT 1
+        SELECT quantity, price_cents AS priceCents FROM ${table}
+        WHERE deleted = 0 AND color = ? AND size = ? AND quantity > 0
+        ORDER BY price_cents ASC LIMIT ?
       `,
         [order.color, order.size, order.quantity],
       )
-      if (!rows[0]) throw new Problem(409, 'stock_unavailable', 'No single price has enough available stock.')
-      return rows[0]
+      return rows
     },
   }
 }

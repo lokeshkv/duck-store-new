@@ -32,8 +32,8 @@
 <text x="158" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">country and shipping mode</text>
 <rect x="328.0" y="402.0" width="236.0" height="115.0" rx="12" stroke="#A9C5E0" stroke-width="1.5" fill="#F0F6FC"/>
 <text x="446" y="434.8" text-anchor="middle" font-size="20" font-weight="700" fill="#174D7E">MySQL lookup</text>
-<text x="446" y="468.56" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">Find the lowest active price</text>
-<text x="446" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">that can fill the order</text>
+<text x="446" y="468.56" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">Read matching stock,</text>
+<text x="446" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">lowest price first</text>
 <path d="M280.0 459.5 H316.0" stroke="#174D7E" stroke-width="2.5"/><path d="M323.0 459.5l-11 -6v12Z" fill="#174D7E"/>
 <rect x="616.0" y="402.0" width="236.0" height="115.0" rx="12" stroke="#A9C5E0" stroke-width="1.5" fill="#F0F6FC"/>
 <text x="734" y="434.8" text-anchor="middle" font-size="20" font-weight="700" fill="#174D7E">Pricing rules</text>
@@ -45,7 +45,7 @@
 <text x="1022" y="468.56" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">Packaging, protection,</text>
 <text x="1022" y="491" text-anchor="middle" font-size="17" font-weight="400" fill="#102D40">itemized charges and total</text>
 <path d="M856.0 459.5 H892.0" stroke="#174D7E" stroke-width="2.5"/><path d="M899.0 459.5l-11 -6v12Z" fill="#174D7E"/>
-<text x="40" y="547.28" text-anchor="start" font-size="17" font-weight="400" fill="#3F5668">Quote policy  ·  Stock stays unchanged. Return HTTP 409 if no single price covers the entire order.</text>
+<text x="40" y="547.28" text-anchor="start" font-size="17" font-weight="400" fill="#3F5668">Quote policy  ·  Stock stays unchanged. Return HTTP 409 only if the combined quantity is too low.</text>
 <rect x="40.0" y="579.0" width="1100.0" height="2.0" rx="0" stroke="none" stroke-width="1.5" fill="#D3DFE6"/>
 <text x="40" y="622.48" text-anchor="start" font-size="22" font-weight="700" fill="#102D40">Example  /  101 medium ducks at $10 each, shipped by sea to India</text>
 <rect x="40.0" y="650.0" width="175.0" height="78.0" rx="12" stroke="none" stroke-width="1.5" fill="#F2F5F7"/>

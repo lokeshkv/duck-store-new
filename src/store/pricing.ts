@@ -1,4 +1,5 @@
-import type { Order, ShippingMode } from '../catalog.ts'
+import type { Order, PriceLot, ShippingMode } from '../catalog.ts'
+import { Problem } from '../problem.ts'
 import { packaging, type PackageType } from './packaging.ts'
 
 type Line = { label: string; cents: number }
@@ -34,10 +35,28 @@ const freight: Record<ShippingMode, (units: number) => Line[]> = {
   },
 }
 
-export function priceOrder(order: Order, unitPriceCents: number) {
+// Inventory supplies nonempty lots in ascending price order from one read.
+function priceMerchandise(requested: number, lots: readonly PriceLot[]) {
+  let remaining = requested
+  let subtotal = 0
+  const allocations = []
+  for (const lot of lots) {
+    const quantity = Math.min(remaining, lot.quantity)
+    const cents = quantity * lot.priceCents
+    subtotal += cents
+    allocations.push({ quantity, unitPrice: lot.priceCents / 100, amount: cents / 100 })
+    remaining -= quantity
+    if (remaining === 0) break
+  }
+  if (remaining > 0)
+    throw new Problem(409, 'stock_unavailable', 'Insufficient stock for this color and size.')
+  return { subtotal, allocations }
+}
+
+export function priceOrder(order: Order, lots: readonly PriceLot[]) {
   const { size, country, shippingMode, quantity } = order
+  const { subtotal, allocations } = priceMerchandise(quantity, lots)
   const pack = packaging(size, shippingMode)
-  const subtotal = unitPriceCents * quantity
   const key = country.trim().toLowerCase().replaceAll('.', '').replace(/\s+/g, ' ')
   const lines: Line[] = [{ label: 'Merchandise', cents: subtotal }]
 
@@ -51,7 +70,9 @@ export function priceOrder(order: Order, unitPriceCents: number) {
   return {
     ...pack,
     currency: 'USD',
-    unitPrice: unitPriceCents / 100,
+    ...(allocations.length === 1
+      ? { unitPrice: allocations[0]!.unitPrice }
+      : { unitPrice: null, allocations }),
     quantity,
     breakdown: lines.map(({ label, cents }) => ({ label, amount: cents / 100 })),
     totalToPay: lines.reduce((total, line) => total + line.cents, 0) / 100,

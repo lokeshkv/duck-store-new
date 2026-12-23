@@ -97,7 +97,7 @@ Errors contain `code` and `message`, plus field-level `issues` for validation fa
 
 [Edit this diagram in draw.io](docs/architecture.drawio)
 
-The two modules share one TypeScript service. A quote needs one inventory lookup. A second service would add a network dependency to that lookup. The `mysql2` calls keep the unique index, transaction and conditional updates visible in SQL. The pricing functions take an order and a unit price, so they can run independently of Express and MySQL.
+The two modules share one TypeScript service. A quote needs one inventory lookup. A second service would add a network dependency to that lookup. The `mysql2` calls keep the unique index, transaction and conditional updates visible in SQL. The pricing functions take an order and the matching stock lines sorted by price. They run independently of Express and MySQL.
 
 ### Inventory
 
@@ -109,11 +109,36 @@ The two modules share one TypeScript service. A quote needs one inventory lookup
 
 ### Order pricing
 
-- **Stock policy.** A quote is read-only. It never reserves or deducts units. Select the lowest price with sufficient stock for the whole order. If fulfilling the order would require splitting across prices, return 409. For example, if six units cost $8 each and ten cost $9 each, an order for seven uses $9. An order for eleven returns 409 because no single line covers it.
+- **Stock policy.** A quote reads active stock for the requested color and size in one query. It uses the cheapest units first, even if a more expensive line could fill the entire order. The customer gets the lowest available merchandise subtotal. Only a shortage across all matching lines returns `409 stock_unavailable`. Quotes never reserve or deduct units.
+- **Split pricing.** A single-price quote keeps its numeric `unitPrice`. When several prices apply, `unitPrice` is `null` and `allocations` lists the quantity, unit price and amount at each price. These amounts add up to the Merchandise line in `breakdown`. Discounts, packaging, destination charges and freight apply once to the combined order.
 - **Packaging and shipping.** The size table selects the material. Shipping strategies choose protection and calculate freight. They have no database or HTTP dependencies.
 - **Money.** Parse each unit price into integer cents. Calculate the bulk, package and country percentages independently against the merchandise subtotal. Round each signed adjustment to the nearest cent, with ties away from zero. Sum the rounded lines so the receipt always reconciles. Input bounds keep intermediate integer arithmetic within the safe range. USD numbers are serialized only at the API boundary.
 - **Rates.** Wood adds 5%, plastic adds 10% and cardboard deducts 1%. The destination adds 18% for USA, 13% for Bolivia, 19% for India and 15% elsewhere. Sea costs $400 per order, land $10 per unit and air $30 per unit.
 - **Thresholds.** The 20% volume discount begins at 101 units. At 1,001 units the 15% air discount applies only to freight and appears on its own line.
+
+#### Example with two prices
+
+Suppose the only matching stock is six ducks at $8 each and ten at $9 each.
+
+| Requested | Units at $8 | Units at $9 | Merchandise subtotal | HTTP status |
+| --- | --- | --- | --- | --- |
+| 6 | 6 | 0 | $48 | 200 |
+| 7 | 6 | 1 | $57 | 200 |
+| 11 | 6 | 5 | $93 | 200 |
+| 16 | 6 | 10 | $138 | 200 |
+| 17 | — | — | No quote | 409 |
+
+For 11 medium ducks sent by sea to India, the total is $509.74 after the cardboard discount ($0.93), destination charge ($17.67) and freight ($400). The pricing fields for that split look like this.
+
+```json
+{
+  "unitPrice": null,
+  "allocations": [
+    { "quantity": 6, "unitPrice": 8, "amount": 48 },
+    { "quantity": 5, "unitPrice": 9, "amount": 45 }
+  ]
+}
+```
 
 ### Limits of the demo
 
@@ -141,7 +166,7 @@ npm audit --audit-level=high
 | [Concurrent requests](tests/api.test.ts) | Two Express servers with separate MySQL pools receive 40 deliveries for the same variant. One row holds 200 units, with versions 1 through 40 returned exactly once. Racing an edit or deletion with a delivery cannot erase that delivery when using `If-Match`. |
 | [Inventory](tests/inventory.test.ts) | Deleted rows remain in MySQL and disappear from listings and quotes. Price collisions and quantity overflow leave existing stock intact. Equal quantities sort by ID. |
 | [Pricing and packaging](tests/pricing.test.ts) | All 15 size and shipping pairs, destination rates, 100/101 and 1,000/1,001 thresholds, half-cent rounding and the largest valid order are checked. |
-| [Quote API](tests/api.test.ts) | A client cannot supply its own price. The cheapest sufficient line wins, split orders fail, and a quote leaves stock unchanged. |
+| [Quote API](tests/api.test.ts) | A client cannot supply its own price. Quotes use the cheapest units across lines, succeed at the exact combined quantity and reject one unit over it. Stock stays unchanged. |
 | [Hosted access and readiness](tests/service.test.ts) | Public bindings require a password. The login protects static files and API routes. Removing the test table produces 503 and restoring it recovers 200. |
 
 ## Code map

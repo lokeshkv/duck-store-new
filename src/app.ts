@@ -94,8 +94,8 @@ export function createApp(stock: Inventory, access: Access) {
 
   api.post('/quotes', async (req, res) => {
     const order = orderInput.parse(req.body)
-    const offer = await stock.bestOffer(order)
-    res.json(priceOrder(order, offer.priceCents))
+    const lots = await stock.availableLots(order)
+    res.json(priceOrder(order, lots))
   })
 
   api.use(() => {

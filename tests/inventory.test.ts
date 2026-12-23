@@ -19,19 +19,20 @@ test('merge retains id, prevents stale writes, and never wraps stock', async t =
   assert.deepEqual(await store.list(), [second])
 })
 
-test('select cheapest sufficient lot and keep deleted records out of both queries', async t => {
+test('list nonempty matching lots cheapest first and exclude deleted rows', async t => {
   const { store, pool, name, close } = await fixture()
   t.after(close)
-  const cheap = await store.add(item)
   const premium = await store.add({ ...item, quantity: 9, priceCents: 1500 })
-  assert.equal((await store.bestOffer(item)).id, cheap.id)
-  assert.equal((await store.bestOffer({ ...item, quantity: 4 })).id, premium.id)
-  await assert.rejects(store.bestOffer({ ...item, quantity: 10 }), { status: 409 })
+  const cheap = await store.add(item)
+  const low = { priceCents: 1250, quantity: 3 }
+  const high = { priceCents: 1500, quantity: 9 }
+  assert.deepEqual(await store.availableLots(item), [low, high])
+  assert.deepEqual(await store.availableLots({ ...item, quantity: 1 }), [low])
   await assert.rejects(store.update(premium.id, { priceCents: 1250 }), { code: 'price_conflict' })
   assert.deepEqual(await store.list(), [premium, cheap])
   await store.remove(cheap.id)
   assert.deepEqual(await store.list(), [premium])
-  assert.equal((await store.bestOffer(item)).id, premium.id)
+  assert.deepEqual(await store.availableLots(item), [high])
   const restored = await store.add(item)
   assert.notEqual(restored.id, cheap.id)
   assert.equal(restored.quantity, item.quantity)
@@ -44,6 +45,18 @@ test('select cheapest sufficient lot and keep deleted records out of both querie
     [cheap.id, restored.id],
   )
   assert.notEqual((await store.add(item)).id, restored.id)
+})
+
+test('unrelated or empty rows cannot contribute to a quote', async t => {
+  const { store, close } = await fixture()
+  t.after(close)
+  await store.add({ ...item, color: 'Black' })
+  await store.add({ ...item, size: 'Medium' })
+  const empty = await store.add(item)
+  await store.update(empty.id, { quantity: 0 })
+  assert.deepEqual(await store.availableLots(item), [])
+  await store.add({ ...item, priceCents: 1300 })
+  assert.deepEqual(await store.availableLots({ ...item, quantity: 1 }), [{ priceCents: 1300, quantity: 3 }])
 })
 
 test('sort by descending stock, breaking ties by stable ID even after edits', async t => {
